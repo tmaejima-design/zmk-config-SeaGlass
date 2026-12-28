@@ -18,13 +18,18 @@
 #
 ---
 include:
- - board: xiao_ble//zmk
-   shield: settings_reset
-   artifact-name: settings_reset-xiao_ble-zmk-zmk
- - board: xiao_ble//zmk
-   shield: SeaGlass_R rgbled_adapter
-   snippet: studio-rpc-usb-uart
-   artifact-name: SeaGlass_R-rgbled_adapter-xiao_ble-zmk-zmk
- - board: xiao_ble//zmk
-   shield: SeaGlass_L rgbled_adapter
-   artifact-name: SeaGlass_L-rgbled_adapter-xiao_ble-zmk-zmk
+  - board: xiao_ble//zmk
+    shield: settings_reset
+    artifact-name: settings_reset-xiao_ble-zmk-zmk
+  - board: xiao_ble//zmk
+    shield: SeaGlass_R rgbled_adapter
+    snippet: studio-rpc-usb-uart
+    artifact-name: SeaGlass_R-rgbled_adapter-xiao_ble-zmk-zmk
+  - board: xiao_ble//zmk
+    shield: SeaGlass_L rgbled_adapter
+    artifact-name: SeaGlass_L-rgbled_adapter-xiao_ble-zmk-zmk
+  - board: xiao_ble//zmk
+    shield: SeaGlass_R rgbled_adapter
+    snippet: studio-rpc-usb-uart
+    cmake-args: -DCONFIG_BT_CTLR_PHY_2M=n
+    artifact-name: SeaGlass_R-phy1m-test
