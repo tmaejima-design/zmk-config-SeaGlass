@@ -1,0 +1,57 @@
+name: SeaGlass ELF Debug Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: zmkfirmware/zmk-build-arm:stable
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare config
+        run: |
+          mkdir -p /tmp/zmk-config/config
+          cp -R config/* /tmp/zmk-config/config/
+
+      - name: West Init
+        working-directory: /tmp/zmk-config
+        run: west init -l config
+
+      - name: West Update
+        working-directory: /tmp/zmk-config
+        run: west update --fetch-opt=--filter=tree:0
+
+      - name: West Zephyr export
+        working-directory: /tmp/zmk-config
+        run: west zephyr-export
+
+      - name: Build SeaGlass Right
+        working-directory: /tmp/zmk-config
+        run: |
+          west build -s zmk/app \
+            -d /tmp/seaglass-build \
+            -b xiao_ble//zmk \
+            -S studio-rpc-usb-uart \
+            -- \
+            -DZMK_CONFIG=/tmp/zmk-config/config \
+            -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE" \
+            -DSHIELD="SeaGlass_R rgbled_adapter" \
+            -DCONFIG_BT_CTLR_PHY_2M=n
+
+      - name: Collect debug files
+        run: |
+          mkdir -p debug-artifacts
+          cp /tmp/seaglass-build/zephyr/zmk.uf2 debug-artifacts/SeaGlass_R-phy1m-test.uf2
+          cp /tmp/seaglass-build/zephyr/zephyr.elf debug-artifacts/SeaGlass_R-phy1m-test.elf
+          cp /tmp/seaglass-build/zephyr/zephyr.map debug-artifacts/SeaGlass_R-phy1m-test.map
+
+      - name: Upload debug files
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeaGlass-debug
+          path: debug-artifacts/
