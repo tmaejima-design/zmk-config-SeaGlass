@@ -46,9 +46,25 @@ jobs:
       - name: Collect debug files
         run: |
           mkdir -p debug-artifacts
-          cp /tmp/seaglass-build/zephyr/zmk.uf2 debug-artifacts/SeaGlass_R-phy1m-test.uf2
-          cp /tmp/seaglass-build/zephyr/zephyr.elf debug-artifacts/SeaGlass_R-phy1m-test.elf
-          cp /tmp/seaglass-build/zephyr/zephyr.map debug-artifacts/SeaGlass_R-phy1m-test.map
+
+          echo "=== Build output ==="
+          ls -lah /tmp/seaglass-build/zephyr/
+
+          cp /tmp/seaglass-build/zephyr/zmk.uf2 \
+            debug-artifacts/SeaGlass_R-phy1m-test.uf2
+
+          find /tmp/seaglass-build/zephyr/ \
+            -maxdepth 1 -type f \
+            \( -name '*.elf' -o -name '*.map' \) \
+            -exec cp {} debug-artifacts/ \;
+
+          echo "=== Collected files ==="
+          ls -lah debug-artifacts/
+
+          if ! find debug-artifacts -name '*.elf' | grep -q .; then
+            echo "ERROR: No ELF file found"
+            exit 1
+          fi
 
       - name: Upload debug files
         uses: actions/upload-artifact@v4
