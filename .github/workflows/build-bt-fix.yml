@@ -1,0 +1,111 @@
+name: SeaGlass Bluetooth Fix
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: zmkfirmware/zmk-build-arm:stable
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare config
+        run: |
+          mkdir -p /tmp/zmk-config/config
+          cp -R config/* /tmp/zmk-config/config/
+
+      - name: West Init
+        working-directory: /tmp/zmk-config
+        run: west init -l config
+
+      - name: West Update
+        working-directory: /tmp/zmk-config
+        run: west update --fetch-opt=--filter=tree:0
+
+      - name: Apply Bluetooth controller fix
+        working-directory: /tmp/zmk-config
+        run: |
+          REV=$(git -C zephyr rev-parse HEAD)
+          echo "Zephyr revision: $REV"
+
+          case "$REV" in
+            63363d92c475*) ;;
+            *) echo "Unexpected Zephyr revision"; exit 1 ;;
+          esac
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path(
+              "zephyr/subsys/bluetooth/controller/"
+              "ll_sw/nordic/lll/lll_conn.c"
+          )
+          source = path.read_text()
+
+          for counter in ("trx_cnt", "tx_cnt"):
+              pattern = (
+                  r"(if \(\(next == curr\) && \("
+                  + counter
+                  + r" < 1U\)\) \{\s*return )-EBUSY;"
+              )
+              source, count = re.subn(
+                  pattern, r"\g<1>-ECANCELED;", source
+              )
+              if count != 1:
+                  raise RuntimeError(
+                      f"Unexpected source: {counter}"
+                  )
+
+          path.write_text(source)
+          print("Bluetooth patch applied successfully")
+          PY
+
+          git -C zephyr diff --check
+          git -C zephyr diff
+
+      - name: West Zephyr export
+        working-directory: /tmp/zmk-config
+        run: west zephyr-export
+
+      - name: Build SeaGlass Right
+        working-directory: /tmp/zmk-config
+        run: |
+          west build -s zmk/app \
+            -d /tmp/seaglass-build \
+            -b xiao_ble//zmk \
+            -S studio-rpc-usb-uart \
+            -- \
+            -DZMK_CONFIG=/tmp/zmk-config/config \
+            -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE" \
+            -DSHIELD="SeaGlass_R rgbled_adapter" \
+            -DCONFIG_BT_CTLR_PHY_2M=n
+
+      - name: Collect debug files
+        run: |
+          mkdir -p debug-artifacts
+
+          cp /tmp/seaglass-build/zephyr/zmk.uf2 \
+            debug-artifacts/SeaGlass_R-bt-fix.uf2
+
+          cp /tmp/seaglass-build/zephyr/zmk.elf \
+            debug-artifacts/zmk.elf
+
+          cp /tmp/seaglass-build/zephyr/zmk.map \
+            debug-artifacts/zmk.map
+
+          cp /tmp/seaglass-build/zephyr/.config \
+            debug-artifacts/build.config
+
+          git -C /tmp/zmk-config/zephyr diff \
+            > debug-artifacts/bluetooth-fix.patch
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SeaGlass-Bluetooth-Fix
+          path: debug-artifacts/
